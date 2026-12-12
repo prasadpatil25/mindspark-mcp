@@ -45,6 +45,14 @@ export default {
       ));
     }
 
+    // OpenAI's plugin submission proves you control this domain by asking for a
+    // token served as plain text at exactly this path. The dashboard issues it;
+    // set it with `npx wrangler secret put OPENAI_APPS_CHALLENGE`. Unset, the
+    // path is a 404 like every other .well-known path.
+    if (url.pathname === '/.well-known/openai-apps-challenge' && request.method === 'GET' && env.OPENAI_APPS_CHALLENGE) {
+      return new Response(String(env.OPENAI_APPS_CHALLENGE).trim(), { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+
     if (url.pathname.startsWith('/.well-known/')) return corsHeaders(new Response(null, { status: 404 }));
 
     if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/') || (url.pathname === '/' && request.method !== 'GET')) {
