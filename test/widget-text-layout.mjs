@@ -1,4 +1,4 @@
-import { wrapLine, buildDisplayLines, heightForLines } from '../web/text-layout.mjs';
+import { wrapLine, buildDisplayLines, heightForLines, decodeEntities } from '../web/text-layout.mjs';
 
 let pass = 0, fail = 0;
 function check(label, cond, detail) { if (cond) { pass++; console.log(`  OK   ${label}`); } else { fail++; console.log(`  FAIL ${label}  -- ${detail !== undefined ? JSON.stringify(detail) : ''}`); } }
@@ -76,6 +76,17 @@ console.log('\n=== heightForLines ===');
   check('zero lines also returns the base height (treated as at-least-one-line)', heightForLines(0, 40, 16) === 40);
   check('two lines grows by exactly one line-height', heightForLines(2, 40, 16) === 56);
   check('four lines grows by three line-heights', heightForLines(4, 40, 16) === 88);
+}
+
+console.log('\n=== Node text is HTML: entities are decoded once ===');
+{
+  // The outline parser stores "Owners & Deliverables" as "Owners &amp; Deliverables".
+  const { lines } = buildDisplayLines('Owners &amp; Deliverables', null, 40, 4);
+  check('&amp; becomes a plain ampersand', lines[0] === 'Owners & Deliverables', lines);
+  check('tags go and their escaped text stays literal', buildDisplayLines('<b>a</b> &lt;b&gt; &quot;q&quot;', null, 40, 4).lines[0] === 'a <b> "q"');
+  check('numeric entities decode', decodeEntities('&#38;&#x26;') === '&&');
+  check('decoding is single-pass: &amp;lt; stays &lt;', decodeEntities('&amp;lt;') === '&lt;');
+  check('unknown entities are left alone', decodeEntities('&bogus; &') === '&bogus; &');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
