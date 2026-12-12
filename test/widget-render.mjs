@@ -309,5 +309,16 @@ console.log('\n=== Empty node text does not crash or produce malformed markup ==
   check('still renders both nodes', container.querySelectorAll('.node').length === 2);
 }
 
+console.log('\n=== An ampersand in node text is escaped exactly once ===');
+{
+  const nodes = { r: { text: 'Plan &amp; Notes', parent: null }, c: { text: 'Owners &amp; Deliverables', parent: 'r' } };
+  const { svg } = renderMindMapSVG(nodes, 'r');
+  check('SVG is well-formed', XMLValidator.validate(svg) === true);
+  check('no double-escaped &amp;amp;', !svg.includes('&amp;amp;'));
+  const doc = new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document;
+  const label = [...doc.querySelectorAll('g.node[data-id="c"] tspan')].map(t => t.textContent).join(' ');
+  check('the label reads "Owners & Deliverables"', label === 'Owners & Deliverables', label);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

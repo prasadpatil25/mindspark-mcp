@@ -8,9 +8,23 @@
 // stripping tags, so line breaks in the source survive into the plain-text lines
 // this produces — otherwise multi-line node text would collapse into one run-on
 // line before word-wrap ever sees it.
+//
+// Node text is HTML, so after the tags go, entities are decoded too: the
+// renderer escapes the plain lines once for SVG, and without this an outline's
+// "A & B" (stored as "A &amp; B") showed as "A &amp; B" and wrapped too wide.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+export function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') {
+      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    }
+    return Object.prototype.hasOwnProperty.call(ENTITIES, e.toLowerCase()) ? ENTITIES[e.toLowerCase()] : m;
+  });
+}
 function toPlainLines(text) {
   const withBreaks = String(text || '').replace(/<br\s*\/?>/gi, '\n');
-  const stripped = withBreaks.replace(/<[^>]+>/g, '');
+  const stripped = decodeEntities(withBreaks.replace(/<[^>]+>/g, ''));
   return stripped.split('\n').map(l => l.replace(/\s+/g, ' ').trim());
 }
 
