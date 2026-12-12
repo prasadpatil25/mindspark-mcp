@@ -69,6 +69,18 @@ console.log('\n=== .well-known paths return a clean 404 (no OAuth discovery to a
   check('returns 404', res.status === 404);
 }
 
+console.log('\n=== OpenAI domain verification token ===');
+{
+  const unset = await worker.fetch(new Request('https://worker.example.com/.well-known/openai-apps-challenge'), env, {});
+  check('404 while no token is configured', unset.status === 404);
+  const withToken = { ...env, OPENAI_APPS_CHALLENGE: '  tok_abc123\n' };
+  const res = await worker.fetch(new Request('https://worker.example.com/.well-known/openai-apps-challenge'), withToken, {});
+  check('200 once the token is set', res.status === 200);
+  check('returns only the token, as plain text', (await res.text()) === 'tok_abc123' && /^text\/plain/.test(res.headers.get('Content-Type')));
+  const other = await worker.fetch(new Request('https://worker.example.com/.well-known/oauth-protected-resource'), withToken, {});
+  check('other .well-known paths are still 404', other.status === 404);
+}
+
 console.log('\n=== CORS headers present on responses ===');
 {
   const res = await worker.fetch(new Request('https://worker.example.com/'), env, {});

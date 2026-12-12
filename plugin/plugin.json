@@ -1,0 +1,83 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mindspark",
+  "version": "1.0.0",
+  "description": "Turn any topic, plan, outline or set of notes into a MindSpark mind map, shown right in the chat, with a read-only link anyone can open. No account or sign-in needed.",
+  "author": {
+    "name": "MindSpark",
+    "url": "https://github.com/prasadpatil25"
+  },
+  "homepage": "https://mindspark.githubpage.workers.dev",
+  "repository": "https://github.com/prasadpatil25/mindspark-mcp",
+  "license": "MIT",
+  "keywords": ["mind map", "mindmap", "outline", "brainstorming", "visualization", "notes", "planning", "study"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MindSpark",
+        "shortDescription": "Mind maps from any outline",
+        "longDescription": "MindSpark turns what you are thinking about into a mind map. Ask for a map of a topic, paste meeting notes, a study outline or a project plan, and MindSpark draws it as a balanced map right in the conversation, with branches you can fold and unfold.\n\nEvery map comes with a read-only MindSpark link. Anyone you share it with can open it in the browser without an account. To keep editing, open the link and choose \"Make an editable copy\", which saves the map to your own MindSpark workspace once you sign in there.\n\nNothing is stored on MindSpark's servers: the whole map travels inside its link. To change a map, ask for the change and MindSpark draws a new version with a new link.",
+        "developerName": "MindSpark",
+        "category": "Productivity",
+        "websiteURL": "https://mindspark.githubpage.workers.dev",
+        "supportURL": "https://github.com/prasadpatil25/mindspark-mcp/issues",
+        "privacyPolicyURL": "https://github.com/prasadpatil25/mindspark-mcp/blob/main/plugin/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/prasadpatil25/mindspark-mcp/blob/main/plugin/TERMS.md",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "brandColor": "#e0613a",
+        "defaultPrompt": "Make a mind map of "
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Map a general topic",
+              "prompt": "Make a mind map of the water cycle.",
+              "tools_triggered": "create_map",
+              "expected_behavior": "Calls create_map once with an outline whose root is the water cycle and whose main branches cover its stages (evaporation, condensation, precipitation, collection), each with a few short sub-points. The map renders in the chat and the reply gives the read-only MindSpark link."
+            },
+            {
+              "description": "Turn pasted notes into a map",
+              "prompt": "Turn these meeting notes into a mind map: Launch moves to 14 March. Priya owns the landing page and pricing copy. Arjun owns the demo video. Open risks: payment provider approval, App Store review time. Next sync Friday.",
+              "tools_triggered": "create_map",
+              "expected_behavior": "Calls create_map with an outline built only from the notes, for example branches for the date, owners and their tasks, risks and next steps. It does not invent facts that are not in the notes. The map renders and the link is returned."
+            },
+            {
+              "description": "Use the user's own outline as given",
+              "prompt": "Make this outline a mind map:\n# Thesis\n## Background\n- Prior work\n- Research gap\n## Method\n- Dataset\n- Model\n## Results",
+              "tools_triggered": "create_map",
+              "expected_behavior": "Calls create_map with the outline as written, keeping its headings and nesting: Thesis at the root, Background, Method and Results as branches, and the bullets under the branch they belong to. The map renders and the link is returned."
+            },
+            {
+              "description": "Plan with a requested structure",
+              "prompt": "Plan a 3-day trip to Goa as a mind map, with one branch per day and a separate branch for packing.",
+              "tools_triggered": "create_map",
+              "expected_behavior": "Calls create_map with Day 1, Day 2, Day 3 and Packing as the main branches, each with a few short items. The map renders and the link is returned."
+            },
+            {
+              "description": "Revise a map made earlier in the chat",
+              "prompt": "Make a mind map of launching a mobile app, then add a branch for risks to it.",
+              "tools_triggered": "create_map",
+              "expected_behavior": "Calls create_map for the first map, then calls create_map again with the complete revised outline including a Risks branch, rather than an outline of the new branch alone. It explains that the revised map has a new link and the earlier link still shows the earlier version."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A plain factual question needs no map",
+              "prompt": "What is the capital of France?"
+            },
+            {
+              "description": "Saved maps cannot be opened or edited",
+              "prompt": "Open my MindSpark map called Project Alpha and add a node for hiring."
+            },
+            {
+              "description": "Long-form prose is not a mind map",
+              "prompt": "Write me a 500-word essay about climate change."
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -104,6 +104,32 @@ console.log('\n=== Malformed outline fails cleanly, not with a crash ===');
   check('empty outline reports isError rather than crashing the server', res3.isError === true, res3);
 }
 
+// OpenAI's plugin review checks these against what the tool actually does, so
+// they are pinned here rather than left to drift.
+console.log('\n=== Review metadata: annotations, instructions, output schema ===');
+{
+  const tool = (await client.listTools()).tools[0];
+  check('read-only: the tool stores and changes nothing', tool.annotations?.readOnlyHint === true, tool.annotations);
+  check('not destructive', tool.annotations?.destructiveHint === false, tool.annotations);
+  check('not open-world: it talks to no external system', tool.annotations?.openWorldHint === false, tool.annotations);
+  check('has a short title', tool.title === 'Create a mind map', tool.title);
+  check('description says when to use it', /^Use this when/.test(tool.description), tool.description);
+  check('declares an output schema for its structured content', tool.outputSchema?.properties?.shareUrl && tool.outputSchema?.properties?.nodes, tool.outputSchema);
+
+  const instructions = client.getInstructions();
+  check('server instructions are returned at initialize', typeof instructions === 'string' && instructions.length > 0);
+  const head = (instructions || '').slice(0, 512);
+  check('the first 512 characters name the tool, the outline shape and the link', /create_map/.test(head) && /outline/.test(head) && /link/.test(head), head);
+
+  const ok = await client.callTool({ name: 'create_map', arguments: { outline: '# A\n- b', color: '#3a6ea5' } });
+  check('a call that fits the schemas succeeds (structured content validates against the output schema)', !ok.isError, ok.content?.[0]?.text);
+
+  const huge = await client.callTool({ name: 'create_map', arguments: { outline: '# Big\n' + '- x\n'.repeat(20000) } });
+  check('an outline past the size limit is refused', huge.isError === true, huge.content?.[0]?.text);
+  const badColor = await client.callTool({ name: 'create_map', arguments: { outline: '# A\n- b', color: 'javascript:alert(1)' } });
+  check('a colour that is not a hex code is refused', badColor.isError === true, badColor.content?.[0]?.text);
+}
+
 await client.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

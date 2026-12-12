@@ -4,6 +4,15 @@ An MCP (Model Context Protocol) server for [MindSpark](https://github.com/prasad
 
 Two ways to run it: as a **local process** (Claude Desktop, Claude Code, any stdio-based MCP client), or over **HTTP** (ChatGPT, or any client that needs a network-reachable server). Same tools either way — just a different transport, and a choice of where the data actually lives (see below).
 
+## ChatGPT plugin
+
+ChatGPT retired custom GPTs on 11 December 2026, which ended the MindSpark GPT.
+[`plugin/`](plugin/) replaces it: a ChatGPT plugin that pairs a map-making skill
+with the no-login server in [`no-login/`](no-login/), deployed at
+`https://mindspark-mcp-no-login.githubpage.workers.dev/mcp`. Anyone can use it
+with no account. See [`plugin/README.md`](plugin/README.md) to try it in ChatGPT
+or submit it to the Plugin Directory.
+
 ## Two storage backends
 
 | | `MINDSPARK_GH_TOKEN` (GitHub) | `MINDSPARK_SELF_HOSTED_URL` (self-hosted) |

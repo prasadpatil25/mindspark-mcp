@@ -5,6 +5,18 @@ import { buildShareToken, buildShareUrl } from '../../src/share-link.js';
 
 const WIDGET_URI = 'ui://widget/mindmap.html';
 
+// The longest outline create_map accepts. A map travels inside its link, and
+// past roughly this size the link is too long for many browsers to open; it
+// also bounds the work one anonymous call can ask of the Worker.
+export const MAX_OUTLINE_CHARS = 60000;
+
+export const SERVER_INSTRUCTIONS =
+  'MindSpark turns a Markdown outline into a mind map. Call create_map with an outline: ' +
+  'one "# " heading for the central topic, "## " headings or top-level "- " bullets for main branches, ' +
+  'and bullets indented two spaces per level below them. It shows the map in the chat and returns a ' +
+  'read-only MindSpark link. Nothing is stored and no sign-in is needed; to change a map, call ' +
+  'create_map again with the revised outline, which makes a new link.';
+
 function text(s) { return { content: [{ type: 'text', text: typeof s === 'string' ? s : JSON.stringify(s, null, 2) }] }; }
 function errorResult(e) { return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true }; }
 
@@ -19,7 +31,12 @@ export function createServer(opts) {
   if (!opts.widgetHTML) throw new Error('createServer requires opts.widgetHTML');
   const appUrl = opts.appUrl.replace(/\/+$/, '');
 
-  const server = new McpServer({ name: 'mindspark-mcp-no-login', version: '1.0.0' });
+  // Returned at initialize. ChatGPT reads the start of this most closely, so
+  // the first 512 characters carry everything a model needs to use the server.
+  const server = new McpServer(
+    { name: 'mindspark-mcp-no-login', version: '1.1.0' },
+    { instructions: SERVER_INSTRUCTIONS }
+  );
 
   // Same CSP shape as the other two servers' widget resource: this widget makes
   // no external network calls at all, except navigating to the MindSpark app
@@ -52,19 +69,35 @@ export function createServer(opts) {
   );
 
   server.registerTool('create_map', {
-    title: 'Create and show a mind map — no sign-in required',
+    title: 'Create a mind map',
     description:
-      'Create a mind map from a Markdown outline (headings and/or nested bullets, like create_map ' +
-      'in the full MindSpark connector) and immediately render it. Works without any GitHub account ' +
-      'or sign-in: nothing is stored on any server — the whole map is encoded directly into a ' +
-      'read-only link, which anyone can open in MindSpark to view. There\'s no id to edit it further ' +
-      'later; to change something, call this again with an updated outline, which produces a new link.',
+      'Use this when the user asks to make, draw, visualize or map out a topic, plan, set of notes or ' +
+      'outline as a mind map. Creates the map from a Markdown outline (headings and/or nested bullets) ' +
+      'and renders it in the chat. Works without any account or sign-in: nothing is stored on any ' +
+      'server, the whole map is encoded into a read-only link that anyone can open in MindSpark. ' +
+      'There is no id to edit later; to change the map, call this again with an updated outline, ' +
+      'which produces a new link.',
     inputSchema: {
-      outline: z.string().describe('Markdown outline: headings (#, ##, ###) and/or nested bullets (-, *), indented 2 spaces per level'),
-      title: z.string().optional().describe('Override the map title (defaults to the outline\'s first line)'),
-      color: z.string().optional().describe('Hex color for the root/accent, e.g. "#3a6ea5". Defaults to MindSpark\'s own default accent.')
+      outline: z.string().min(1).max(MAX_OUTLINE_CHARS).describe('Markdown outline: headings (#, ##, ###) and/or nested bullets (-, *), indented 2 spaces per level'),
+      title: z.string().max(200).optional().describe('Override the map title (defaults to the outline\'s first line)'),
+      color: z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/).optional().describe('Hex color for the root/accent, e.g. "#3a6ea5". Defaults to MindSpark\'s own default accent.')
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    outputSchema: {
+      id: z.string(),
+      title: z.string(),
+      rootId: z.string(),
+      color: z.string().optional(),
+      nodes: z.record(z.string(), z.object({
+        text: z.string(),
+        parent: z.string().nullable().optional(),
+        color: z.string().optional()
+      })),
+      shareUrl: z.string()
+    },
+    // Read-only: the tool stores nothing and changes nothing anywhere; it only
+    // encodes its input into a link. Not open-world: it talks to no external
+    // system. OpenAI's review compares these hints with actual behaviour.
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
       'openai/outputTemplate': WIDGET_URI,
       'openai/toolInvocation/invoking': 'Building your mind map…',

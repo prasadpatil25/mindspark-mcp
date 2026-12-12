@@ -7,4 +7,8 @@ compatibility_date = "2025-01-01"
 # Set via: npx wrangler secret put MINDSPARK_APP_URL   (or add to [vars] below —
 # it isn't sensitive, but secrets work as plain values fine, so either is OK).
 [vars]
-MINDSPARK_APP_URL = "https://REPLACE_WITH_YOUR_MINDSPARK_URL"
+MINDSPARK_APP_URL = "https://mindspark.githubpage.workers.dev"
+
+# Domain verification for the ChatGPT plugin submission (served at
+# /.well-known/openai-apps-challenge). The OpenAI dashboard issues the token:
+#   npx wrangler secret put OPENAI_APPS_CHALLENGE
