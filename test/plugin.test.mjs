@@ -57,6 +57,8 @@ console.log('\n=== The directory listing ===');
   check('shortDescription at most 30 characters', ui.shortDescription && ui.shortDescription.length <= 30, ui.shortDescription);
   check('longDescription at most 4000 characters', ui.longDescription && ui.longDescription.length <= 4000);
   check('developerName at most 80 characters', ui.developerName && ui.developerName.length <= 80);
+  // Review rejects a name other than the verified identity (an individual here).
+  check('developerName is the verified developer', ui.developerName === 'Prasad Patil');
   check('a category', typeof ui.category === 'string' && ui.category.length > 0);
   for (const k of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL'])
     check(`${k}: HTTPS, no credentials or fragment, at most 1024 characters (required for MCP review)`, httpsUrl(ui[k]), ui[k]);

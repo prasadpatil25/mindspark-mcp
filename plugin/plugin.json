@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mindspark",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn any topic, plan, outline or set of notes into a MindSpark mind map, shown right in the chat, with a read-only link anyone can open. No account or sign-in needed.",
   "author": {
     "name": "MindSpark",
@@ -17,7 +17,7 @@
         "displayName": "MindSpark",
         "shortDescription": "Mind maps from any outline",
         "longDescription": "MindSpark turns what you are thinking about into a mind map. Ask for a map of a topic, paste meeting notes, a study outline or a project plan, and MindSpark draws it as a balanced map right in the conversation, with branches you can fold and unfold.\n\nEvery map comes with a read-only MindSpark link. Anyone you share it with can open it in the browser without an account. To keep editing, open the link and choose \"Make an editable copy\", which saves the map to your own MindSpark workspace once you sign in there.\n\nNothing is stored on MindSpark's servers: the whole map travels inside its link. To change a map, ask for the change and MindSpark draws a new version with a new link.",
-        "developerName": "MindSpark",
+        "developerName": "Prasad Patil",
         "category": "Productivity",
         "websiteURL": "https://mindspark.githubpage.workers.dev",
         "supportURL": "https://github.com/prasadpatil25/mindspark-mcp/issues",
@@ -29,6 +29,7 @@
         "defaultPrompt": "Make a mind map of "
       },
       "review": {
+        "demo_recording_url": "https://github.com/prasadpatil25/mindspark-mcp/blob/main/plugin/demo/mindspark-chatgpt-demo.gif",
         "test_cases": {
           "positive": [
             {
