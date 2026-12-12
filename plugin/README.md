@@ -58,8 +58,8 @@ workspace admin.
 These steps need your OpenAI account, so they are yours to do.
 
 1. **Verify your organization** in the OpenAI Platform dashboard, under the
-   name you will publish as. `developerName` in `plugin.json` is "MindSpark";
-   change it if your verified name differs. You need the organization owner
+   name you will publish as. `developerName` in `plugin.json` is "Prasad Patil",
+   the verified individual; review rejects any other name. You need the organization owner
    role, or `api.apps.write`.
 2. **Merge this branch** so the privacy policy and terms URLs in
    `plugin.json` (which point at `plugin/PRIVACY.md` and `plugin/TERMS.md` on
