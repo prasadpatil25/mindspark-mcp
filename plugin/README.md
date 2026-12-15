@@ -1,15 +1,22 @@
 # MindSpark plugin for ChatGPT
 
-ChatGPT retired custom GPTs on 11 December 2026, and a GPT's custom Actions did
-not carry over, so the MindSpark GPT (which called `POST /api/import`) stopped
-working. This folder is its replacement: a ChatGPT plugin that bundles
+Mind maps that a person, their team and ChatGPT change together. ChatGPT makes a
+map from notes or a plan, and later, in any chat, opens it by its link and updates
+it. People edit the same map in the MindSpark app. This folder bundles
 
-- a **skill** (`skills/mindspark-mind-maps/`) telling ChatGPT when to make a
-  map and how to write a good outline, with the exact outline rules in
-  `references/outline-format.md`;
-- the **no-login MCP server** in `../no-login/` (`mcp.json`), which turns an
-  outline into a map, shows it in the chat and returns a read-only MindSpark
-  `#view=` link. No account or sign-in, and nothing stored.
+- a **skill** (`skills/mindspark-mind-maps/`) telling ChatGPT when to make a map,
+  how to update one without rebuilding it, and how to write a good outline (the
+  rules are in `references/outline-format.md`);
+- the **no-login MCP server** in `../no-login/` (`mcp.json`), which stores the
+  maps in MindSpark's shared-map rooms and shows them in the chat.
+
+It replaced the MindSpark GPT: ChatGPT retired custom GPTs on 11 December 2026.
+
+**Status:** version 1.0.1 was not approved (guideline 1.1a: a plugin must do
+something ChatGPT does not do itself). It only drew a map from an outline, which
+ChatGPT's own interactive answers now cover. Version 2.0.0 is the answer to that:
+maps are saved, shared, and changed in place. It has not been deployed or
+submitted.
 
 ```
 plugin/
@@ -34,9 +41,18 @@ Deployed from `../no-login/` (`npm run deploy`) at
 
     https://mindspark-mcp-no-login.githubpage.workers.dev/mcp
 
-building links for `https://mindspark.githubpage.workers.dev`. Its one tool,
-`create_map`, is annotated read-only, not destructive and not open-world,
-which is what it does: it stores nothing and calls nothing.
+| Tool | What it does | Read-only | Destructive | Open-world |
+|---|---|---|---|---|
+| `create_map` | Saves a new map and returns its edit and view links | no | no | yes |
+| `open_map` | Reads a map as it is now | yes | no | no |
+| `update_map` | Adds, rewords and moves topics, sets task states and notes | no | no | yes |
+| `remove_topics` | Deletes topics and what is under them | no | yes | yes |
+| `delete_map` | Deletes a map made with `create_map` | no | yes | yes |
+
+Reasons for these, for the submission form: the writing tools are open-world
+because a map is on the web, where anyone given its link sees the change.
+`update_map` is not destructive because it deletes nothing and its reply carries
+the previous value of everything it replaces, so any change can be put back.
 
 ## Try it in ChatGPT
 
@@ -44,8 +60,8 @@ which is what it does: it stores nothing and calls nothing.
    server**.
 2. Enter the URL above (including `/mcp`), choose no authentication, accept
    the notice and choose **Create as a plugin**.
-3. In a new chat, mention the plugin with `@` and ask for a map, e.g. "Make a
-   mind map of the water cycle."
+3. In a new chat, mention the plugin with `@` and ask for a map, e.g. "Turn
+   these notes into a map we can keep updating: ..."
 
 After a server change, use **Refresh** on the plugin to reload its tools.
 
@@ -53,37 +69,38 @@ For your workspace only (no public review): Plugins, Personal, the three-dot
 menu on the plugin, **Publish**, then choose who can use it. This needs a
 workspace admin.
 
-## Submit to the Plugin Directory
+## Submit version 2.0.0
 
-These steps need your OpenAI account, so they are yours to do.
+These steps need your accounts, so they are yours to do, in this order.
 
-1. **Verify your organization** in the OpenAI Platform dashboard, under the
-   name you will publish as. `developerName` in `plugin.json` is "Prasad Patil",
-   the verified individual; review rejects any other name. You need the organization owner
-   role, or `api.apps.write`.
-2. **Merge this branch** so the privacy policy and terms URLs in
-   `plugin.json` (which point at `plugin/PRIVACY.md` and `plugin/TERMS.md` on
-   `main`) resolve. Read both first: they describe what the server does, but
-   they are your commitments.
-3. **Record a demo** of the five positive test cases in ChatGPT and add its
-   link as `extensions["com.openai"].review.demo_recording_url` in
-   `plugin.json`. It is required for review and must be viewable by
-   reviewers.
-4. **Package:** zip the contents of this folder (not the folder itself), for
-   example `cd plugin && zip -r ../mindspark-plugin.zip .`, or in PowerShell
-   `Compress-Archive -Path plugin\* -DestinationPath mindspark-plugin.zip`.
-5. **Submit** the ZIP in the plugin submission portal, connect the server URL
-   and run **Scan Tools**. The scan imports the tool's name, description,
-   schemas and annotations from the live server.
-6. **Domain verification:** the portal gives a token to serve at
-   `/.well-known/openai-apps-challenge`. Set it on the Worker and it is served
-   as plain text:
+1. **Prepare the MindSpark app.** See "Before deploying" in
+   [`../no-login/README.md`](../no-login/README.md): one change there is needed for
+   safety, and one is strongly advised for review.
+2. **Deploy the server** (`cd no-login && npm run deploy`) and try all five
+   positive test cases in ChatGPT, on the web and on a phone.
+3. **Record a new demo** of the five cases and replace
+   `demo/mindspark-chatgpt-demo.gif`. The current one shows version 1.
+4. **Merge to `main`**, so that the privacy policy and terms the listing links to
+   are the new ones. Read both first: they are your commitments.
+5. **Package:** zip the contents of this folder, not the folder itself. In
+   PowerShell: `Compress-Archive -Path plugin\* -DestinationPath mindspark-plugin.zip`.
+6. **Upload** it to the existing plugin as a new version, run **Scan Tools**, and
+   submit with the release notes below. The server's address cannot change between
+   versions; it has not.
+7. After approval, publish from the portal. Later tool changes are picked up by a
+   daily rescan; changes to the listing, the skill or `plugin.json` need a new ZIP
+   and review.
 
-       cd no-login && npx wrangler secret put OPENAI_APPS_CHALLENGE
+Release notes to paste:
 
-7. After approval, publish from the portal. The server is rescanned daily, so
-   tool changes go live without a new ZIP; changes to the listing, skill or
-   this manifest need a new ZIP and review.
+> Version 2.0.0 responds to the 1.1a feedback on version 1.0.1, which only drew a
+> map in the chat. Maps are now saved, and shared between ChatGPT and other people.
+> ChatGPT can open a map by its link in any later chat, see what teammates changed
+> in the MindSpark app, and update that same map: add, reword and move topics, mark
+> tasks done, remove topics, or delete the map. Built-in visual answers are part of
+> one conversation; these maps last across conversations and are edited by several
+> people. New tools: open_map, update_map, remove_topics, delete_map. create_map now
+> stores the map, so its annotations and the privacy policy have changed.
 
 ## Known gaps
 
@@ -94,9 +111,10 @@ These steps need your OpenAI account, so they are yours to do.
   Plugins 1.0.0 schema (`additionalProperties: false`) would reject. This
   follows the docs, since OpenAI runs the review; if the portal's validator
   objects, remove `extensions` from `mcp.json`.
-- **Smaller maps than the GPT.** The old GPT sent a full map spec with notes,
-  checklists and citations. `create_map` takes an outline, so maps have topics
-  with bold, italic and code, but no notes or checklists yet.
-- **No rate limiting.** Anyone with the URL can call `create_map`. Each call
-  is cheap and bounded (60,000-character outlines), but add a limit if traffic
-  ever needs one.
+- **Writing without a sign-in.** OpenAI's docs say tools that write data should
+  authenticate users. Here the edit link is the permission, as with the app's own
+  anonymous share links. A reviewer may still ask for a sign-in.
+- **No list of maps.** Without accounts there is nothing to list: a lost edit link
+  is a lost map.
+- **Not tested in ChatGPT yet:** ticking tasks, Refresh and Full screen in the chat
+  view, which depend on the host.

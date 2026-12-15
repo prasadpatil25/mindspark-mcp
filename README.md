@@ -8,10 +8,11 @@ Two ways to run it: as a **local process** (Claude Desktop, Claude Code, any std
 
 ChatGPT retired custom GPTs on 11 December 2026, which ended the MindSpark GPT.
 [`plugin/`](plugin/) replaces it: a ChatGPT plugin that pairs a map-making skill
-with the no-login server in [`no-login/`](no-login/), deployed at
-`https://mindspark-mcp-no-login.githubpage.workers.dev/mcp`. Anyone can use it
-with no account. See [`plugin/README.md`](plugin/README.md) to try it in ChatGPT
-or submit it to the Plugin Directory.
+with the no-login server in [`no-login/`](no-login/). ChatGPT makes a map, and it
+is saved and shared: people edit it in MindSpark, and ChatGPT opens and updates
+the same map in later chats. It needs no account. See
+[`plugin/README.md`](plugin/README.md) to try it in ChatGPT or submit it to the
+Plugin Directory.
 
 ## Two storage backends
 

@@ -2,12 +2,42 @@ name = "mindspark-mcp-no-login"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 
-# Only one thing to configure, and it's not a secret — the public URL where the
-# real MindSpark app is hosted, used to build "<that-url>/#view=..." share links.
-# Set via: npx wrangler secret put MINDSPARK_APP_URL   (or add to [vars] below —
-# it isn't sensitive, but secrets work as plain values fine, so either is OK).
 [vars]
+# Where the MindSpark app is hosted: map links are "<that-url>/#shared=...".
 MINDSPARK_APP_URL = "https://mindspark.githubpage.workers.dev"
+# The app's collaboration Worker (worker/ in the mindspark repository), which
+# stores shared maps. It has to be the one that app uses, or the links this server
+# returns will open nothing.
+MINDSPARK_COLLAB_URL = "https://mindspark-oauth.githubpage.workers.dev"
+
+# The same Worker, called directly. Cloudflare refuses an ordinary fetch() between
+# two Workers on one account's workers.dev subdomain (error 1042), so this is
+# needed when both are there. If the collaboration Worker is on another account,
+# remove this block and MINDSPARK_COLLAB_URL is used instead.
+[[services]]
+binding = "COLLAB_API"
+service = "mindspark-oauth"
+
+# One object per map made here: it deletes the map after 90 days without changes.
+[[durable_objects.bindings]]
+name = "KEEPER"
+class_name = "MapKeeper"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MapKeeper"]
+
+# Calls per minute: for one ChatGPT user, and for one network address (which many
+# ChatGPT users share). The namespace ids only have to be unique in the account.
+[[ratelimits]]
+name = "USER_LIMIT"
+namespace_id = "41001"
+simple = { limit = 40, period = 60 }
+
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "41002"
+simple = { limit = 1200, period = 60 }
 
 # Domain verification for the ChatGPT plugin submission (served at
 # /.well-known/openai-apps-challenge). The OpenAI dashboard issues the token:

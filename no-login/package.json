@@ -1,7 +1,7 @@
 {
   "name": "mindspark-mcp-no-login",
-  "version": "1.1.0",
-  "description": "No-login MCP server for MindSpark — anyone can create and view maps via read-only share links, no GitHub account or sign-in required",
+  "version": "2.0.0",
+  "description": "No-login MCP server for MindSpark: mind maps that ChatGPT and people edit together, reached by link, with no account or sign-in",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "predeploy": "npm run build:widget",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "npm run build:widget --silent && node test/map-builder.test.mjs && node test/server.test.mjs && node test/index.test.mjs"
+    "test": "npm run build:widget --silent && node test/map-builder.test.mjs && node test/server.test.mjs && node test/keeper.test.mjs && node test/index.test.mjs",
+    "test:live": "npm run build:widget --silent && node test/live.mjs"
   },
   "license": "MIT",
   "dependencies": {

@@ -1,6 +1,10 @@
 <div id="widget-root">
-  <div id="titlebar">Mind map</div>
+  <div id="titlebar"><span id="title">Mind map</span><span id="actions">
+    <button type="button" id="refresh" hidden>Refresh</button>
+    <button type="button" id="fullscreen" hidden>Full screen</button>
+  </span></div>
   <div id="scroll"><div id="empty">Waiting for map data&hellip;</div></div>
+  <div id="status" role="status" aria-live="polite"></div>
   <div id="footer"></div>
 </div>
 
@@ -9,7 +13,20 @@
   #titlebar {
     padding: 10px 14px; font-weight: 600; font-size: 14px;
     color: #20242e; border-bottom: 1px solid rgba(0,0,0,0.08); flex: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
+  #title { min-width: 0; overflow-wrap: anywhere; }
+  #actions { flex: none; display: flex; gap: 6px; }
+  #actions button {
+    font: inherit; font-size: 12px; font-weight: 500; color: inherit; background: transparent;
+    border: 1px solid rgba(128,128,128,0.45); border-radius: 8px; padding: 4px 10px; min-height: 28px; cursor: pointer;
+  }
+  #actions button:disabled { opacity: 0.55; cursor: default; }
+  #actions button[hidden] { display: none; }
+  #status { flex: none; padding: 0 14px; font-size: 12.5px; color: #6b5900; }
+  #status:not(:empty) { padding: 8px 14px; }
+  @media (prefers-color-scheme: dark) { #status { color: #f0d878; } }
+  [data-task-id]:focus-visible, [data-toggle-id]:focus-visible { outline: 2px solid #3a5fc4; outline-offset: 2px; }
   @media (prefers-color-scheme: dark) {
     #titlebar { color: #e8eaf0; border-bottom-color: rgba(255,255,255,0.1); }
   }
@@ -55,6 +72,9 @@
 var __rendered = false;
 var __currentStructured = null;
 var __collapsedIds = new Set();
+var __seededFor = null;
+// What the host lets the widget do; filled in by the bridge below.
+var __host = { callTool: null, requestFullscreen: null };
 
 function renderMap() {
   const el = document.getElementById('scroll');
@@ -66,26 +86,121 @@ function renderMap() {
     return;
   }
   try {
-    const { svg } = renderMindMapSVG(nodes, rootId, { mapColor: structured.color, collapsedIds: __collapsedIds });
+    const { svg } = renderMindMapSVG(nodes, rootId, { mapColor: structured.color, collapsedIds: __collapsedIds, canTick: canChange() });
     el.innerHTML = svg;
+    fitToWidth(el);
     __rendered = true;
-    const title = document.getElementById('titlebar');
+    const title = document.getElementById('title');
     if (title && structured.title) title.textContent = structured.title;
   } catch (e) {
     el.innerHTML = '<div id="error">Could not render this map: ' + String(e && e.message || e) + '</div>';
   }
 }
 
-// Read-only view: clicking a node's +/- toggle expands or collapses that branch
-// locally in the widget (not written back to the map — editing stays in the real
-// app). Event delegation on the scroll container, since the SVG is replaced
-// wholesale on every render rather than diffed.
-document.getElementById('scroll').addEventListener('click', function (event) {
-  const toggle = event.target.closest('[data-toggle-id]');
-  if (!toggle) return;
+// A wide map is scaled down to fit, but not below the size its text can be read
+// at; past that it scrolls, starting with the central topic in view.
+const MIN_SCALE = 0.7;
+function fitToWidth(el) {
+  const svg = el.querySelector('svg'), room = el.clientWidth - 16;
+  if (!svg || room <= 0) return;
+  const w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height'));
+  const scale = Math.max(MIN_SCALE, Math.min(1, room / w));
+  svg.setAttribute('width', w * scale);
+  svg.setAttribute('height', h * scale);
+  const root = el.querySelector('.node.root rect');
+  if (!__rendered && root && w * scale > room) {
+    const x = Number(root.getAttribute('x')) + Number(root.getAttribute('width')) / 2 - Number(svg.getAttribute('viewBox').split(' ')[0]);
+    el.scrollLeft = x * scale - room / 2;
+  }
+}
+
+// Only a map opened with its edit link can be changed, and only through the host:
+// the widget itself has no network access.
+function canChange() { return !!(__host.callTool && __currentStructured && __currentStructured.editUrl); }
+function setStatus(text) { document.getElementById('status').textContent = text || ''; }
+function resultError(result) {
+  if (!result) return 'No answer from MindSpark.';
+  if (!result.isError) return null;
+  const c = (result.content || [])[0];
+  return (c && c.text ? c.text : 'That did not work.').replace(/^Error: /, '');
+}
+
+const NEXT_TASK = { todo: 'doing', doing: 'done', done: 'todo' };
+let __busy = false;
+async function tickTask(id) {
+  const map = __currentStructured, node = map && map.nodes[id];
+  if (__busy || !node || !canChange()) return;
+  const was = node.task;
+  __busy = true;
+  node.task = NEXT_TASK[was] || 'todo';
+  setStatus('');
+  renderMap();
+  focusTask(id);
+  try {
+    const result = await __host.callTool('update_map', { edit_link: map.editUrl, edit: [{ id: id, task: node.task }] });
+    const problem = resultError(result);
+    if (problem) throw new Error(problem);
+    if (result.structuredContent && result.structuredContent.nodes) renderInto(result.structuredContent);
+  } catch (e) {
+    node.task = was;
+    renderMap();
+    setStatus('Not saved. ' + (e && e.message || e));
+  }
+  __busy = false;
+  focusTask(id);
+}
+// Each render replaces the SVG, which would drop the keyboard's place in it.
+function focusTask(id) {
+  for (const t of document.querySelectorAll('[data-task-id]')) if (t.getAttribute('data-task-id') === id && t.focus) t.focus({ preventScroll: true });
+}
+
+async function refreshMap() {
+  const map = __currentStructured, link = map && (map.editUrl || map.viewUrl);
+  if (__busy || !link || !__host.callTool) return;
+  const button = document.getElementById('refresh');
+  __busy = true; button.disabled = true; setStatus('');
+  try {
+    const result = await __host.callTool('open_map', { link: link });
+    const problem = resultError(result);
+    if (problem) throw new Error(problem);
+    if (!result.structuredContent || !result.structuredContent.nodes) throw new Error('MindSpark sent no map.');
+    renderInto(result.structuredContent);
+  } catch (e) { setStatus('This may be an older version of the map. ' + (e && e.message || e)); }
+  __busy = false; button.disabled = false;
+}
+document.getElementById('refresh').addEventListener('click', refreshMap);
+document.getElementById('fullscreen').addEventListener('click', function () { if (__host.requestFullscreen) __host.requestFullscreen(); });
+
+// Called once the bridge knows what the host supports, and after each new map.
+function updateActions() {
+  const map = __currentStructured;
+  document.getElementById('refresh').hidden = !(__host.callTool && map && map.viewUrl);
+  document.getElementById('fullscreen').hidden = !__host.requestFullscreen;
+}
+// A chat reopened later shows the map as it was when the tool ran. Fetch it once.
+let __checkedAge = false;
+function refreshIfOld() {
+  const map = __currentStructured;
+  if (__checkedAge || !map || !map.asOf || !__host.callTool) return;
+  __checkedAge = true;
+  if (Date.now() - map.asOf > 60000) refreshMap();
+}
+
+// Clicking a node's +/- toggle expands or collapses that branch in the widget only;
+// clicking a task's box changes the map. Event delegation on the scroll container,
+// since the SVG is replaced wholesale on every render rather than diffed.
+function activate(target) {
+  const toggle = target.closest('[data-toggle-id]'), task = target.closest('[data-task-id]');
+  if (task) { tickTask(task.getAttribute('data-task-id')); return true; }
+  if (!toggle) return false;
   const id = toggle.getAttribute('data-toggle-id');
   if (__collapsedIds.has(id)) __collapsedIds.delete(id); else __collapsedIds.add(id);
   renderMap();
+  return true;
+}
+document.getElementById('scroll').addEventListener('click', function (event) { activate(event.target); });
+document.getElementById('scroll').addEventListener('keydown', function (event) {
+  if ((event.key === ' ' || event.key === 'Enter') && activate(event.target)) event.preventDefault();
 });
 
 function renderFooter(structured) {
@@ -98,7 +213,7 @@ function renderFooter(structured) {
   // Falls back to the existing appUrl + ?map=<id> deep link otherwise, exactly as
   // before — the other two servers never set shareUrl, so this doesn't change
   // their behavior at all.
-  const url = structured.shareUrl || (structured.appUrl ? structured.appUrl.replace(/\/+$/, '') + '/?map=' + encodeURIComponent(structured.id) : null);
+  const url = structured.editUrl || structured.viewUrl || structured.shareUrl || (structured.appUrl ? structured.appUrl.replace(/\/+$/, '') + '/?map=' + encodeURIComponent(structured.id) : null);
   if (url) {
     el.innerHTML = '<span class="footer-link" id="openInMindSpark">Open in MindSpark \u2197</span>';
     document.getElementById('openInMindSpark').addEventListener('click', function () {
@@ -113,37 +228,38 @@ function renderFooter(structured) {
   }
 }
 
+// Starts from the map's own folds, then opens as many levels as fit in about
+// MAX_OPEN topics. A small map is shown whole; a large one starts at its main branches.
+const MAX_OPEN = 40;
+function defaultFolds(nodes, rootId) {
+  const folded = new Set(), kids = {};
+  for (const id in nodes) {
+    if (nodes[id].collapsed) folded.add(id);
+    const p = nodes[id].parent;
+    if (p != null) (kids[p] = kids[p] || []).push(id);
+  }
+  let level = [rootId], shown = 1;
+  const seen = new Set(level);
+  for (let depth = 0; level.length; depth++) {
+    const next = [];
+    for (const id of level) if (!folded.has(id)) for (const c of kids[id] || []) if (!seen.has(c)) { seen.add(c); next.push(c); }
+    if (depth > 0 && shown + next.length > MAX_OPEN) { level.forEach(id => { if (kids[id]) folded.add(id); }); break; }
+    shown += next.length;
+    level = next;
+  }
+  return folded;
+}
+
 function renderInto(structured) {
   __currentStructured = structured;
-  if (structured && structured.nodes && __collapsedIds.size === 0) {
-    // Seed local fold state from the real map's own collapsed flags, so the
-    // widget starts matching what MindSpark itself currently shows rather than
-    // ignoring existing fold state.
-    for (const id in structured.nodes) if (structured.nodes[id].collapsed) __collapsedIds.add(id);
-
-    // On top of that, default anything beyond depth 1 (root + its immediate
-    // children) to collapsed too — a quick-glance widget shouldn't open already
-    // overwhelmed by a deeply nested map. This is additive with the map's own
-    // collapsed flags above, never overriding an explicit expand — it only
-    // affects nodes that had no explicit fold state at all.
-    if (structured.rootId && structured.nodes[structured.rootId]) {
-      const depth = {};
-      depth[structured.rootId] = 0;
-      const queue = [structured.rootId];
-      while (queue.length) {
-        const id = queue.shift();
-        for (const cid in structured.nodes) {
-          if (structured.nodes[cid].parent === id && !(cid in depth)) {
-            depth[cid] = depth[id] + 1;
-            queue.push(cid);
-          }
-        }
-      }
-      for (const id in depth) if (depth[id] === 1) __collapsedIds.add(id);
-    }
+  // Once per map: a refresh of the same map keeps the branches as the person left them.
+  if (structured && structured.nodes && __seededFor !== structured.id) {
+    __seededFor = structured.id;
+    __collapsedIds = defaultFolds(structured.nodes, structured.rootId);
   }
   renderMap();
   renderFooter(structured);
+  updateActions();
 }
 
 /* ---- ChatGPT / MCP Apps bridge ----
@@ -180,6 +296,18 @@ function renderInto(structured) {
     });
   }
 
+  // Tool calls and full screen go through window.openai where it exists, and
+  // through the MCP Apps bridge otherwise. Rechecked as each may appear late.
+  function findHostAbilities(modes) {
+    const o = window.openai;
+    if (o && typeof o.callTool === 'function') __host.callTool = (name, args) => o.callTool(name, args);
+    else if (modes) __host.callTool = (name, args) => request('tools/call', { name, arguments: args }, 30000);
+    if (o && typeof o.requestDisplayMode === 'function') __host.requestFullscreen = () => o.requestDisplayMode({ mode: 'fullscreen' });
+    else if (modes && modes.includes('fullscreen')) __host.requestFullscreen = () => request('ui/request-display-mode', { mode: 'fullscreen' }, 10000).catch(e => record('full screen refused', e.message));
+    updateActions();
+    if (__rendered) { if (canChange()) renderMap(); refreshIfOld(); }
+  }
+
   // Pull structuredContent out of whatever shape the host handed us — different
   // hosts/SDK examples describe this payload's shape slightly differently
   // (some show window.openai.toolOutput as the structuredContent directly, at
@@ -211,7 +339,7 @@ function renderInto(structured) {
 
     if (msg.method === 'ui/notifications/tool-result' || msg.method === 'ui/notifications/tool-input') {
       const structured = extractStructuredContent(msg.params);
-      if (structured) renderInto(structured);
+      if (structured) { renderInto(structured); findHostAbilities(); }
       else record('tool-result had no extractable structuredContent', JSON.stringify(msg.params).slice(0, 200));
     }
   });
@@ -234,7 +362,7 @@ function renderInto(structured) {
     if (__rendered) return true;
     if (window.openai && window.openai.toolOutput) {
       const structured = extractStructuredContent(window.openai.toolOutput);
-      if (structured) { renderInto(structured); return true; }
+      if (structured) { renderInto(structured); findHostAbilities(); return true; }
     }
     return false;
   }
@@ -246,7 +374,7 @@ function renderInto(structured) {
     window.addEventListener('openai:set_globals', (event) => {
       record('openai:set_globals fired');
       const fromEvent = event && event.detail && event.detail.globals && event.detail.globals.toolOutput;
-      if (!__rendered && fromEvent) { const s = extractStructuredContent(fromEvent); if (s) { renderInto(s); return; } }
+      if (!__rendered && fromEvent) { const s = extractStructuredContent(fromEvent); if (s) { renderInto(s); findHostAbilities(); return; } }
       tryOpenaiToolOutput();
     });
 
@@ -259,9 +387,10 @@ function renderInto(structured) {
     // reply itself carries the initial data — but bounded, so a host that never
     // replies can't leave the widget hanging.
     try {
-      const initResult = await request('ui/initialize', { protocolVersion: '2025-06-18' }, 4000);
+      const initResult = await request('ui/initialize', { protocolVersion: '2025-06-18', appInfo: { name: 'mindspark-map', version: '2.0.0' }, appCapabilities: {} }, 4000);
       const structured = extractStructuredContent(initResult);
       if (structured && !__rendered) renderInto(structured);
+      findHostAbilities(((initResult || {}).hostContext || {}).availableDisplayModes || []);
     } catch (e) {
       record('ui/initialize request did not resolve', e.message);
     }

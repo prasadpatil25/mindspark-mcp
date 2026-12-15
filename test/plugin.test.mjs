@@ -28,7 +28,7 @@ const httpsUrl = u => { try { const x = new URL(u); return x.protocol === 'https
 
 // The tools the real server exposes, so test cases and the skill are checked
 // against what ChatGPT will actually see, not against a list kept by hand.
-const server = createServer({ appUrl: 'https://mindspark.example.com', widgetHTML: '<html></html>' });
+const server = createServer({ appUrl: 'https://mindspark.example.com', widgetHTML: '<div></div>', rooms: {}, keeper: {} });
 const [st, ct] = InMemoryTransport.createLinkedPair();
 const client = new Client({ name: 'plugin-test', version: '1.0.0' });
 await Promise.all([server.connect(st), client.connect(ct)]);
