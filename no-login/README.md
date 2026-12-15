@@ -46,21 +46,18 @@ changes made here within 5 to 30 seconds, and `open_map` sees changes made there
 
 ## Before deploying
 
-Two things about the MindSpark app's repository matter here.
+Deploy the MindSpark app and its collaboration Worker first, from a version that
+has both of these (branch `feature/plugin-shared-maps` in its repository):
 
-1. **Needed: rooms without a live socket.** A room's live-session WebSocket accepts
-   writes from anyone who knows the room's id, and a view link contains it. So,
-   today, someone with only a *view* link could overwrite a map, with some
-   technical effort. This server asks for rooms without that socket
-   (`X-Room-Socket: off`), but the collaboration Worker has to honour it. Until it
-   does, `npm run test:live` fails on "someone with only the view link cannot
-   overwrite the map". Do not deploy while it fails.
-2. **Advised: opening shared links signed out.** The app asks for a sign-in before
-   it opens any `#shared=` link, even for a room that does not need one. The plugin
-   works without it, but people (and OpenAI's reviewer) who choose "Open in
-   MindSpark" meet a sign-in page first. If that changes, update the texts that
-   mention it: `create_map` and the edit-link line in `src/server.js`, the listing
-   in `plugin.json`, the skill and the privacy policy.
+1. **Rooms without a live socket.** A room's live-session WebSocket accepts writes
+   from anyone who knows the room's id, and a view link contains it. This server
+   asks for rooms without that socket (`X-Room-Socket: off`). On a Worker that does
+   not know the header, someone with only a *view* link could overwrite a map, with
+   some technical effort, and `npm run test:live` fails on "someone with only the
+   view link cannot overwrite the map".
+2. **Shared links that open without an account.** The tools, the listing, the skill
+   and the privacy policy all say that they do. An older app asks for a sign-in
+   first.
 
 ## Setup
 

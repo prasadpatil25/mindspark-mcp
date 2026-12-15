@@ -42,9 +42,9 @@ The links cannot be guessed, but they are not protected in any other way, so
 share them only with people who may see the map. Do not put passwords, health
 information, government identifiers or payment details on a map.
 
-When someone opens a link in the MindSpark app, the app asks them to sign in with
-a GitHub, GitLab, Gitea or Forgejo account. That sign-in belongs to the app, not
-to this plugin.
+A link opens in the MindSpark app without an account. Signing in to the app, with
+a GitHub, GitLab, Gitea or Forgejo account, is optional and is not part of this
+plugin.
 
 ## Hosting
 

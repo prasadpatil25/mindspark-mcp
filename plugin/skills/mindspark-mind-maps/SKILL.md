@@ -26,8 +26,8 @@ exists, not to draw another one.
    `- [ ] Landing page (Priya)`.
 3. Call `create_map` once. Pass `title` or `color` only if the user asked.
 4. Reply briefly: what the map covers, then the edit link. Say once that anyone
-   who has that link can change the map, that the view link is for people who
-   should only read it, and that MindSpark asks people to sign in to open either.
+   who has that link can change the map, and that the view link is for people who
+   should only read it. Neither needs an account.
    Tell the user to keep the edit link to come back to the map in another chat.
 
 See `references/outline-format.md` for the outline rules. Read it before writing

@@ -73,9 +73,9 @@ workspace admin.
 
 These steps need your accounts, so they are yours to do, in this order.
 
-1. **Prepare the MindSpark app.** See "Before deploying" in
-   [`../no-login/README.md`](../no-login/README.md): one change there is needed for
-   safety, and one is strongly advised for review.
+1. **Deploy the MindSpark app and its collaboration Worker** with the two changes
+   named under "Before deploying" in [`../no-login/README.md`](../no-login/README.md).
+   One of them is needed for safety.
 2. **Deploy the server** (`cd no-login && npm run deploy`) and try all five
    positive test cases in ChatGPT, on the web and on a phone.
 3. **Record a new demo** of the five cases and replace
