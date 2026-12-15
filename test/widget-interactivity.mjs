@@ -31,26 +31,24 @@ const testMap = {
   }
 };
 
-console.log('\n=== Initial render: default-collapse-beyond-depth-1 applies regardless of explicit flags ===');
+console.log('\n=== Initial render: a small map opens whole, apart from the branches it has folded itself ===');
 dom.window.renderInto(testMap);
-check('a\'s children are hidden by default (depth-1 default applies even though source data says collapsed:false)', !doc.querySelector('[data-id="a1"]') && !doc.querySelector('[data-id="a2"]'));
-check('b\'s child is hidden too (both by its own explicit collapsed:true AND the depth-1 default)', !doc.querySelector('[data-id="b1"]'));
-check('b\'s toggle shows a plus (collapsed)', doc.querySelector('[data-toggle-id="b"] text').textContent === '+');
-check('a\'s toggle ALSO shows a plus (collapsed by the depth-1 default, despite collapsed:false in the source data)', doc.querySelector('[data-toggle-id="a"] text').textContent === '+');
+check('a\'s children are visible', !!doc.querySelector('[data-id="a1"]') && !!doc.querySelector('[data-id="a2"]'));
+check('b is folded in the map, so its child is hidden', !doc.querySelector('[data-id="b1"]'));
+check('b\'s toggle shows a plus, a\'s a minus', doc.querySelector('[data-toggle-id="b"] text').textContent === '+' && doc.querySelector('[data-toggle-id="a"] text').textContent === '\u2212');
 
 console.log('\n=== Clicking a toggle actually expands/collapses (real click, real DOM update) ===');
+const click = sel => doc.querySelector(sel).dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 {
-  const bToggle = doc.querySelector('[data-toggle-id="b"]');
-  bToggle.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
-  check('after clicking b\'s toggle, b1 is now rendered (expanded)', !!doc.querySelector('[data-id="b1"]'));
-  check('b\'s toggle now shows a minus', doc.querySelector('[data-toggle-id="b"] text').textContent === '\u2212');
-}
-{
-  const aToggle = doc.querySelector('[data-toggle-id="a"]');
-  aToggle.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
-  check('after clicking a\'s toggle (which started collapsed by the depth-1 default), a1/a2 are now visible (expanded)', !!doc.querySelector('[data-id="a1"]') && !!doc.querySelector('[data-id="a2"]'));
-  check('a\'s toggle now shows a minus', doc.querySelector('[data-toggle-id="a"] text').textContent === '\u2212');
-  check('unrelated branch (b, just expanded) is unaffected by expanding a', !!doc.querySelector('[data-id="b1"]'));
+  click('[data-toggle-id="b"]');
+  check('after clicking b\'s toggle, b1 is rendered and the toggle shows a minus', !!doc.querySelector('[data-id="b1"]') && doc.querySelector('[data-toggle-id="b"] text').textContent === '\u2212');
+  click('[data-toggle-id="a"]');
+  check('after clicking a\'s toggle, a1 and a2 are hidden', !doc.querySelector('[data-id="a1"]') && !doc.querySelector('[data-id="a2"]'));
+  check('branch b is unaffected', !!doc.querySelector('[data-id="b1"]'));
+  dom.window.renderInto({ ...testMap, title: 'Same map, newer copy' });
+  check('a newer copy of the same map keeps the branches as they were left', !doc.querySelector('[data-id="a1"]') && !!doc.querySelector('[data-id="b1"]'));
+  doc.querySelector('[data-toggle-id="a"]').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  check('Enter on a toggle works like a click', !!doc.querySelector('[data-id="a1"]'));
 }
 
 console.log('\n=== Clicking the node body itself (not the toggle) does nothing — read-only view ===');
@@ -61,31 +59,67 @@ console.log('\n=== Clicking the node body itself (not the toggle) does nothing �
   check('clicking a node body does not change the rendered content', doc.getElementById('scroll').innerHTML === beforeHTML);
 }
 
-console.log('\n=== Default view: deep maps default to showing only root + immediate children ===');
+console.log('\n=== Default view: a large map opens as far as fits, level by level ===');
 {
-  const deepMap = {
-    id: 'deep1', title: 'Deep Map', rootId: 'r',
-    nodes: {
-      r: { text: 'Root', parent: null },
-      a: { text: 'A', parent: 'r' },
-      a1: { text: 'A1', parent: 'a' },
-      a1x: { text: 'A1x', parent: 'a1' },
-      b: { text: 'B', parent: 'r' },
-      b1: { text: 'B1', parent: 'b' }
+  const nodes = { r: { text: 'Root', parent: null } };
+  for (let i = 0; i < 6; i++) {
+    nodes['m' + i] = { text: 'Main ' + i, parent: 'r' };
+    for (let j = 0; j < 4; j++) {
+      nodes[`s${i}${j}`] = { text: `Sub ${i}.${j}`, parent: 'm' + i };
+      for (let k = 0; k < 3; k++) nodes[`t${i}${j}${k}`] = { text: 'Leaf', parent: `s${i}${j}` };
     }
-  };
-  dom.window.renderInto(deepMap);
-  check('root is visible', !!doc.querySelector('[data-id="r"]'));
-  check('immediate children (depth 1) are visible', !!doc.querySelector('[data-id="a"]') && !!doc.querySelector('[data-id="b"]'));
-  check('grandchildren (depth 2) are hidden by default', !doc.querySelector('[data-id="a1"]') && !doc.querySelector('[data-id="b1"]'));
-  check('great-grandchildren (depth 3) are hidden transitively', !doc.querySelector('[data-id="a1x"]'));
-  check('depth-1 nodes show a plus (collapsed) toggle', doc.querySelector('[data-toggle-id="a"] text').textContent === '+');
+  }
+  dom.window.renderInto({ id: 'large1', title: 'Large', rootId: 'r', nodes });   // 1 + 6 + 24 + 72
+  check('main branches and their topics are visible (31 topics)', !!doc.querySelector('[data-id="m5"]') && !!doc.querySelector('[data-id="s53"]'));
+  check('the level that would go past 40 is folded', !doc.querySelector('[data-id="t000"]') && doc.querySelector('[data-toggle-id="s00"] text').textContent === '+');
+  const wide = { r: { text: 'Root', parent: null } };
+  for (let i = 0; i < 60; i++) { wide['w' + i] = { text: 'W', parent: 'r' }; wide['x' + i] = { text: 'X', parent: 'w' + i }; }
+  dom.window.renderInto({ id: 'wide1', title: 'Wide', rootId: 'r', nodes: wide });
+  check('main branches always show, even when there are more than 40', !!doc.querySelector('[data-id="w59"]') && !doc.querySelector('[data-id="x0"]'));
+}
 
-  console.log('\n=== Clicking a depth-1 toggle reveals its whole remaining subtree at once ===');
-  doc.querySelector('[data-toggle-id="a"]').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
-  check('a1 becomes visible after expanding a', !!doc.querySelector('[data-id="a1"]'));
-  check('a1x also becomes visible — only depth-1 nodes get the default collapse, so expanding reveals the whole remaining branch, not one level at a time', !!doc.querySelector('[data-id="a1x"]'));
-  check('unrelated branch b is unaffected, stays collapsed', !doc.querySelector('[data-id="b1"]'));
+console.log('\n=== Ticking a task: changes the map through the host, and says so when it fails ===');
+{
+  const settle = () => new Promise(r => setTimeout(r, 5));
+  const map = () => ({ id: 'tasks1', title: 'Tasks', rootId: 'r', asOf: Date.now(), viewUrl: 'https://m.example/#shared=r1', editUrl: 'https://m.example/#shared=r1:key',
+    nodes: { r: { text: 'Root', parent: null }, a: { text: 'Book venue', parent: 'r', task: 'todo' } } });
+  const host = dom.window.eval('__host'), box = () => doc.querySelector('[data-task-id="a"]');
+  const calls = []; let answer;
+  host.callTool = async (name, args) => { calls.push({ name, args }); return answer(); };
+
+  const view = map(); delete view.editUrl;
+  dom.window.renderInto(view);
+  check('a map opened from a view link has no task controls', !box());
+  dom.window.renderInto(map());
+  check('with the edit link the box is a labelled control', box()?.getAttribute('role') === 'checkbox' && box().getAttribute('aria-label') === 'Book venue: to do' && box().getAttribute('aria-checked') === 'false');
+
+  answer = () => { const m = map(); m.nodes.a.task = 'doing'; m.nodes.b = { text: 'Added by a teammate', parent: 'r' }; return { structuredContent: m }; };
+  box().dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+  check('the box changes at once', box().getAttribute('aria-checked') === 'mixed');
+  await settle();
+  check('it calls update_map with the edit link and only that task', JSON.stringify(calls) === JSON.stringify([{ name: 'update_map', args: { edit_link: 'https://m.example/#shared=r1:key', edit: [{ id: 'a', task: 'doing' }] } }]), calls);
+  check('the answer, with a teammate\'s change, is drawn', !!doc.querySelector('[data-id="b"]'));
+
+  answer = () => ({ isError: true, content: [{ type: 'text', text: 'Error: This map was deleted.' }] });
+  box().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+  await settle();
+  check('a refused change is put back', box().getAttribute('aria-checked') === 'mixed');
+  check('and the reason is shown', doc.getElementById('status').textContent === 'Not saved. This map was deleted.', doc.getElementById('status').textContent);
+
+  calls.length = 0;
+  answer = () => ({ structuredContent: map() });
+  dom.window.eval('updateActions()');
+  check('the Refresh button shows when the host can call tools', doc.getElementById('refresh').hidden === false);
+  doc.getElementById('refresh').click();
+  await settle();
+  check('Refresh reads the map again and clears the message', calls[0]?.name === 'open_map' && box().getAttribute('aria-checked') === 'false' && doc.getElementById('status').textContent === '', calls);
+  calls.length = 0;
+  dom.window.renderInto({ ...map(), asOf: Date.now() - 3600000 });
+  dom.window.eval('refreshIfOld(); refreshIfOld()');
+  await settle();
+  check('a map from an old chat is fetched again, once', calls.length === 1 && calls[0].name === 'open_map', calls);
+  check('no Full screen button unless the host offers it', doc.getElementById('fullscreen').hidden === true);
+  host.callTool = null;
 }
 
 console.log('\n=== Default view: a shallow map (nothing beyond depth 1) is not affected ===');

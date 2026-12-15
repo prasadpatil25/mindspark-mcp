@@ -1,28 +1,43 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { createServer } from './server.js';
+import { roomsFromEnv } from './rooms.js';
+import { keeperFromEnv } from './keeper.js';
 import { WIDGET_HTML } from './widget-html.generated.js';
 
-// Stateless by design, not just by omission: create_map has no dependency on
-// any state between calls (every call is fully self-contained), so there is
-// nothing that needs to persist across requests in the first place. This
-// matters specifically on Cloudflare Workers — a real, deployed Worker does
-// NOT guarantee the same isolate handles two consecutive requests, even
-// seconds apart, so a session tracked in a module-level Map (the previous
-// version of this file) could be created on one isolate and be invisible to
-// the very next request if it lands on a different one. That's a real,
-// confirmed-plausible cause of connector setup failing right after a
-// successful-looking initialize. Stateless mode (sessionIdGenerator: undefined)
-// sidesteps this entirely rather than working around it: every request,
-// including the initialize handshake itself, is handled independently by its
-// own fresh transport, so there's no cross-request state to lose.
+// The Durable Object class wrangler.toml binds as KEEPER.
+export { MapKeeper } from './keeper.js';
+
+// No MCP session, by design: every request, including the initialize handshake,
+// gets its own server and transport. Cloudflare does not promise that two requests
+// reach the same isolate, so a session kept in memory could be missing from the
+// very next request, which broke connector setup once. What has to last between
+// calls (the maps) is in the shared-map API and the KEEPER objects, never here.
 async function handleMcp(request, env) {
-  if (!env.MINDSPARK_APP_URL) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured: MINDSPARK_APP_URL is not set' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  // GET asks for a stream of messages the server starts. Without sessions there are
+  // none, and leaving it open made the runtime cancel the request as hung.
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  const missing = ['MINDSPARK_APP_URL', 'MINDSPARK_COLLAB_URL', 'KEEPER'].filter(k => !env[k]);
+  if (missing.length) {
+    return new Response(JSON.stringify({ error: 'Server misconfigured: not set: ' + missing.join(', ') }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }
-  const mcpServer = await createServer({ appUrl: env.MINDSPARK_APP_URL, widgetHTML: WIDGET_HTML });
+  const mcpServer = createServer({
+    appUrl: env.MINDSPARK_APP_URL, widgetHTML: WIDGET_HTML,
+    rooms: roomsFromEnv(env), keeper: keeperFromEnv(env),
+    allow: rateLimit(env, request.headers.get('CF-Connecting-IP'))
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   await mcpServer.connect(transport);
   return transport.handleRequest(request);
+}
+
+// Two limits. ChatGPT's users share its servers' addresses, so the limit that
+// matters for them is per person, by the anonymous id ChatGPT sends for this
+// purpose. A direct caller could send a new id every time, so each address has a
+// much higher limit of its own as well.
+function rateLimit(env, ip) {
+  const ok = async (limiter, key) => !limiter || (await limiter.limit({ key })).success;
+  return async subject => (await ok(env.IP_LIMIT, 'ip:' + (ip || 'unknown')))
+    && (!subject || await ok(env.USER_LIMIT, 'user:' + subject));
 }
 
 function corsHeaders(res) {
@@ -40,7 +55,7 @@ export default {
 
     if ((url.pathname === '/' && request.method === 'GET')) {
       return corsHeaders(new Response(
-        'mindspark-mcp (no-login) is running. MCP endpoint: POST /mcp. No sign-in required — every map becomes a read-only MindSpark share link.',
+        'mindspark-mcp (no-login) is running. MCP endpoint: POST /mcp. No sign-in required: each map is saved in MindSpark and reached by its link.',
         { status: 200, headers: { 'Content-Type': 'text/plain' } }
       ));
     }

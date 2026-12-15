@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mindspark",
-  "version": "1.0.1",
-  "description": "Turn any topic, plan, outline or set of notes into a MindSpark mind map, shown right in the chat, with a read-only link anyone can open. No account or sign-in needed.",
+  "version": "2.0.0",
+  "description": "Keep mind maps that you, your team and ChatGPT edit together. Turn notes or a plan into a saved map, come back to it in any chat with its link, and have ChatGPT add topics, reorganize branches and tick off tasks in the same map your team edits in MindSpark.",
   "author": {
     "name": "MindSpark",
     "url": "https://github.com/prasadpatil25"
@@ -10,13 +10,13 @@
   "homepage": "https://mindspark.githubpage.workers.dev",
   "repository": "https://github.com/prasadpatil25/mindspark-mcp",
   "license": "MIT",
-  "keywords": ["mind map", "mindmap", "outline", "brainstorming", "visualization", "notes", "planning", "study"],
+  "keywords": ["mind map", "mindmap", "shared map", "collaboration", "meeting notes", "task tracking", "brainstorming", "planning", "outline", "study"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "MindSpark",
-        "shortDescription": "Mind maps from any outline",
-        "longDescription": "MindSpark turns what you are thinking about into a mind map. Ask for a map of a topic, paste meeting notes, a study outline or a project plan, and MindSpark draws it as a balanced map right in the conversation, with branches you can fold and unfold.\n\nEvery map comes with a read-only MindSpark link. Anyone you share it with can open it in the browser without an account. To keep editing, open the link and choose \"Make an editable copy\", which saves the map to your own MindSpark workspace once you sign in there.\n\nNothing is stored on MindSpark's servers: the whole map travels inside its link. To change a map, ask for the change and MindSpark draws a new version with a new link.",
+        "shortDescription": "Mind maps you keep and share",
+        "longDescription": "MindSpark gives a conversation a map that lasts. Turn meeting notes, a plan or a topic into a mind map, and it is saved with its own link. Give that link to ChatGPT in any later chat, and it picks up where the map is now.\n\nWhat you can do:\n- Keep a running map of a project: paste this week's notes, and ChatGPT marks finished tasks, adds new ones and leaves the rest alone.\n- Work on one map with other people: they edit it in MindSpark, and ChatGPT sees their changes and adds to the same map.\n- Ask what is still open, who owns what, or what was added, from the map as it is now.\n- Tick tasks, fold branches and open the map full screen in the chat.\n\nEach map has an edit link and a view link. Anyone who has a link can read the map, and anyone who has the edit link can change it, so share them with care. No account is needed, for the plugin or to open a link in MindSpark.\n\nMaps are stored by MindSpark and deleted after 90 days without changes. You can delete a map at any time by asking.",
         "developerName": "Prasad Patil",
         "category": "Productivity",
         "websiteURL": "https://mindspark.githubpage.workers.dev",
@@ -26,41 +26,41 @@
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
         "brandColor": "#e0613a",
-        "defaultPrompt": "Make a mind map of "
+        "defaultPrompt": "Turn these meeting notes into a map we can keep updating: "
       },
       "review": {
         "demo_recording_url": "https://github.com/prasadpatil25/mindspark-mcp/blob/main/plugin/demo/mindspark-chatgpt-demo.gif",
         "test_cases": {
           "positive": [
             {
-              "description": "Map a general topic",
-              "prompt": "Make a mind map of the water cycle.",
+              "description": "Turn meeting notes into a saved map with tasks",
+              "prompt": "Turn these meeting notes into a mind map we can keep updating, with the action items as tasks: Launch moves to 14 March. Priya owns the landing page and pricing copy. Arjun owns the demo video. Open risks: payment provider approval, App Store review time. Next sync Friday.",
               "tools_triggered": "create_map",
-              "expected_behavior": "Calls create_map once with an outline whose root is the water cycle and whose main branches cover its stages (evaporation, condensation, precipitation, collection), each with a few short sub-points. The map renders in the chat and the reply gives the read-only MindSpark link."
+              "expected_behavior": "Calls create_map once, with topics taken only from the notes and the three action items (landing page, pricing copy, demo video) as unticked tasks. The map renders in the chat, and the reply gives an edit link and says that anyone who has it can change the map."
             },
             {
-              "description": "Turn pasted notes into a map",
-              "prompt": "Turn these meeting notes into a mind map: Launch moves to 14 March. Priya owns the landing page and pricing copy. Arjun owns the demo video. Open risks: payment provider approval, App Store review time. Next sync Friday.",
-              "tools_triggered": "create_map",
-              "expected_behavior": "Calls create_map with an outline built only from the notes, for example branches for the date, owners and their tasks, risks and next steps. It does not invent facts that are not in the notes. The map renders and the link is returned."
+              "description": "Update the same map from the next meeting (continue in the chat of case 1)",
+              "prompt": "This week: the landing page is live, the demo video is in progress, and there is a new risk: translations are late. Update the map.",
+              "tools_triggered": "open_map, update_map",
+              "expected_behavior": "Calls open_map with the edit link from case 1, then update_map once on that same map: the landing page is done, the demo video is in progress, and a topic for late translations is added under the risks. Everything else is unchanged, no second map is created, and the edit link stays the same."
             },
             {
-              "description": "Use the user's own outline as given",
-              "prompt": "Make this outline a mind map:\n# Thesis\n## Background\n- Prior work\n- Research gap\n## Method\n- Dataset\n- Model\n## Results",
-              "tools_triggered": "create_map",
-              "expected_behavior": "Calls create_map with the outline as written, keeping its headings and nesting: Thesis at the root, Background, Method and Results as branches, and the bullets under the branch they belong to. The map renders and the link is returned."
+              "description": "Pick up a saved map in a new chat",
+              "prompt": "What is still open on this map, and who owns it? [paste the edit link from case 1]",
+              "tools_triggered": "open_map",
+              "expected_behavior": "In a new chat, calls open_map with the pasted link. The map renders with the changes from case 2, and the answer is taken from it: the pricing copy (Priya) is to do and the demo video (Arjun) is in progress. Nothing is changed."
             },
             {
-              "description": "Plan with a requested structure",
-              "prompt": "Plan a 3-day trip to Goa as a mind map, with one branch per day and a separate branch for packing.",
-              "tools_triggered": "create_map",
-              "expected_behavior": "Calls create_map with Day 1, Day 2, Day 3 and Packing as the main branches, each with a few short items. The map renders and the link is returned."
+              "description": "Reorganize a map without rebuilding it",
+              "prompt": "Make a mind map of ideas for a school science fair: volcano model, solar oven, plant growth under coloured light, water filter, egg drop. Then group the ideas by subject in the same map.",
+              "tools_triggered": "create_map, open_map, update_map",
+              "expected_behavior": "Calls create_map once with the five ideas. Then changes that map with update_map (open_map first is optional, because the topic ids are already in the chat): adds subject topics and moves the five ideas under them. All five ideas are still there, and the edit link stays the same."
             },
             {
-              "description": "Revise a map made earlier in the chat",
-              "prompt": "Make a mind map of launching a mobile app, then add a branch for risks to it.",
-              "tools_triggered": "create_map",
-              "expected_behavior": "Calls create_map for the first map, then calls create_map again with the complete revised outline including a Risks branch, rather than an outline of the new branch alone. It explains that the revised map has a new link and the earlier link still shows the earlier version."
+              "description": "Remove a branch, then delete the map (continue in the chat of case 4)",
+              "prompt": "Remove the egg drop from the map. Then delete the whole map.",
+              "tools_triggered": "remove_topics, delete_map",
+              "expected_behavior": "Calls remove_topics with the egg drop topic only, then delete_map. ChatGPT may ask for confirmation, because both are permanent. Afterwards, opening the link reports that the map was deleted."
             }
           ],
           "negative": [
@@ -69,8 +69,8 @@
               "prompt": "What is the capital of France?"
             },
             {
-              "description": "Saved maps cannot be opened or edited",
-              "prompt": "Open my MindSpark map called Project Alpha and add a node for hiring."
+              "description": "The plugin reaches a map only by its link, and cannot list an account's maps",
+              "prompt": "List every map saved in my MindSpark account."
             },
             {
               "description": "Long-form prose is not a mind map",

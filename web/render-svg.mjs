@@ -25,6 +25,7 @@ const TASK_SIZE = 14;              // scaled down from app.js's 18px (that's tun
                                     // canvas node; this widget's nodes are smaller)
 const TASK_DOING_COLOR = '#c98a1a';
 const TASK_DONE_COLOR = '#4a9d5b';
+const TASK_LABELS = { todo: 'to do', doing: 'in progress', done: 'done' };
 
 const LINE_HEIGHT_REGULAR = 15;
 const LINE_HEIGHT_ROOT = 18;
@@ -40,7 +41,8 @@ const MAX_LINES = 4;
 /**
  * @param {object} nodes - {id: {text, parent, color, listType, task}}
  * @param {string} rootId
- * @param {{padding?: number, mapColor?: string, collapsedIds?: Set<string>|string[]}} [opts]
+ * @param {{padding?: number, mapColor?: string, collapsedIds?: Set<string>|string[], canTick?: boolean}} [opts]
+ *   canTick: draw task boxes as controls (data-task-id), for a map the widget may change
  * @returns {{svg: string, width: number, height: number, nodeCount: number}}
  */
 export function renderMindMapSVG(nodes, rootId, opts = {}) {
@@ -142,8 +144,15 @@ export function renderMindMapSVG(nodes, rootId, opts = {}) {
       else { cbClasses.push('task-bg-default', 'task-border-default'); }
       const cbClassAttr = cbClasses.length ? ` class="${cbClasses.join(' ')}"` : '';
       const cbIcon = n.task === 'done' ? '\u2713' : (n.task === 'doing' ? '\u25D1' : '');
+      if (opts.canTick) {
+        const label = lines.join(' ') + ': ' + (TASK_LABELS[n.task] || n.task);
+        // The transparent square makes the target 28px: the box alone is too small for a finger.
+        boxes += `<g class="task" data-task-id="${esc(id)}" role="checkbox" tabindex="0" aria-checked="${n.task === 'done' ? 'true' : n.task === 'doing' ? 'mixed' : 'false'}" aria-label="${esc(label)}">` +
+          `<rect x="${cbX - 14}" y="${cbY - 14}" width="28" height="28" fill="transparent"/>`;
+      }
       boxes += `<rect x="${cbX - TASK_SIZE / 2}" y="${cbY - TASK_SIZE / 2}" width="${TASK_SIZE}" height="${TASK_SIZE}" rx="4"${cbClassAttr}${cbFillAttr}${cbStrokeAttr} stroke-width="1.5"/>`;
       if (cbIcon) boxes += `<text x="${cbX}" y="${cbY + 3.5}" text-anchor="middle" font-size="10" font-weight="700"${cbTextAttr}>${cbIcon}</text>`;
+      if (opts.canTick) boxes += '</g>';
     }
 
     boxes += `<text x="${p.x + textShift}" y="${p.y}" text-anchor="middle" font-family="${esc(font)}" font-weight="${fontWeight}" font-size="${fontSize}"${textFillAttr}${textOpacityAttr}${textDecorationAttr}>${tspans}</text>` +
@@ -182,7 +191,7 @@ export function renderMindMapSVG(nodes, rootId, opts = {}) {
     `.rect-default-fill{fill:${NODE_BG_LIGHT}} .rect-default-stroke{stroke:${LINE}} .text-default-fill{fill:${NODE_INK_LIGHT}}` +
     `.edge{fill:none;stroke:${LINE};stroke-width:2.2;stroke-linecap:round}` +
     `.toggle{cursor:pointer} .toggle-default-fill{fill:${NODE_BG_LIGHT}} .toggle-default-stroke{stroke:${LINE2}} .toggle-default-text{fill:${INK}}` +
-    `.toggle text{pointer-events:none}` +
+    `.toggle text{pointer-events:none} .task{cursor:pointer}` +
     `.task-bg-default{fill:${NODE_BG_LIGHT}} .task-border-default{stroke:${LINE2}}` +
     `@media (prefers-color-scheme: dark) {` +
     `.rect-default-fill{fill:${NODE_BG_DARK}} .rect-default-stroke{stroke:${LINE_DARK}} .text-default-fill{fill:${NODE_INK_DARK}}` +
