@@ -5,7 +5,12 @@ import { MapError, MAX_TOPICS, assertMap, applyRemove, applyUpdate, diffOps, ren
 import { fingerprint } from './rooms.js';
 import { KEEP_DAYS } from './keeper.js';
 
-const WIDGET_URI = 'ui://widget/mindmap.html';
+// ChatGPT keeps its copy of the view under this address, so a changed view needs
+// a new one: with the old address, the first map after an update was drawn by the
+// previous version. Raise the number whenever web/widget-template.html changes.
+const WIDGET_URI = 'ui://widget/mindmap-v2.html';
+// Still served, for chats and tool lists from before the address had a number.
+const FIRST_WIDGET_URI = 'ui://widget/mindmap.html';
 
 // The longest outline one call accepts: it bounds the work an anonymous call can
 // ask of the Worker.
@@ -20,7 +25,7 @@ export const SERVER_INSTRUCTIONS =
   'Keep the edit link: it is the only way back to the map, and anyone who has it can change the map.';
 
 const COLOR = z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
-const OUTLINE_HELP = 'Markdown: "## " headings and "- " bullets, indented 2 spaces per level. "- [ ]", "- [/]" and "- [x]" make a task that is to do, in progress or done.';
+const OUTLINE_HELP = 'Markdown: "## " headings and "- " bullets, indented 2 spaces per level. "- [ ]", "- [/]" and "- [x]" make a task that is to do, in progress or done. Use them only for work someone has to do: dates, risks, decisions and facts are plain "- " bullets.';
 const EDIT_LINK = z.string().max(600).describe('The map\'s edit link, exactly as given: https://.../#shared=<map>:<key>');
 const TOPIC_ID = z.string().min(1).max(80);
 
@@ -83,13 +88,13 @@ export function createServer(opts) {
   // calls), except navigating to the MindSpark app itself for the "Open in
   // MindSpark" link, so redirectDomains is scoped to exactly that one origin.
   const appOrigin = new URL(opts.appUrl).origin;
-  server.registerResource(
-    'mindmap_widget',
-    WIDGET_URI,
+  for (const [name, uri] of [['mindmap_widget', WIDGET_URI], ['mindmap_widget_v1', FIRST_WIDGET_URI]]) server.registerResource(
+    name,
+    uri,
     { title: 'Mind map view', description: 'Interactive visual rendering of a MindSpark map', mimeType: 'text/html;profile=mcp-app' },
     async () => ({
       contents: [{
-        uri: WIDGET_URI,
+        uri,
         mimeType: 'text/html;profile=mcp-app',
         text: opts.widgetHTML,
         _meta: {
@@ -117,7 +122,7 @@ export function createServer(opts) {
     const t = taskCounts(map), tasks = t.todo + t.doing + t.done;
     const text = [
       ...lead,
-      `"${title}": ${Object.keys(nodes).length} topics` + (tasks ? `; tasks: ${t.done} done, ${t.doing} in progress, ${t.todo} to do` : '') + '.',
+      `Mind map "${title}", now shown in the chat: ${Object.keys(nodes).length} topics` + (tasks ? `; tasks: ${t.done} done, ${t.doing} in progress, ${t.todo} to do` : '') + '.',
       editUrl ? `Edit link (anyone who has it can change the map): ${editUrl}` : 'Opened from a view link, so it cannot be changed from here. Changing it needs the edit link.',
       `View link: ${rooms.viewUrl(ref)}`,
       '',

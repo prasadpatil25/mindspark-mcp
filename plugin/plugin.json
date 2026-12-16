@@ -51,16 +51,16 @@
               "expected_behavior": "In a new chat, calls open_map with the pasted link. The map renders with the changes from case 2, and the answer is taken from it: the pricing copy (Priya) is to do and the demo video (Arjun) is in progress. Nothing is changed."
             },
             {
-              "description": "Reorganize a map without rebuilding it",
-              "prompt": "Make a mind map of ideas for a school science fair: volcano model, solar oven, plant growth under coloured light, water filter, egg drop. Then group the ideas by subject in the same map.",
-              "tools_triggered": "create_map, open_map, update_map",
-              "expected_behavior": "Calls create_map once with the five ideas. Then changes that map with update_map (open_map first is optional, because the topic ids are already in the chat): adds subject topics and moves the five ideas under them. All five ideas are still there, and the edit link stays the same."
+              "description": "Reorganize the map without rebuilding it (continue in the chat of case 3)",
+              "prompt": "Group the action items by owner in the same map: one topic for Priya and one for Arjun, with their tasks under them.",
+              "tools_triggered": "update_map",
+              "expected_behavior": "Changes the same map with update_map (open_map first is optional, because the topic ids are already in the chat): adds a topic for Priya and one for Arjun and moves their tasks under them. The tasks keep their states (landing page done, pricing copy to do, demo video in progress), the rest of the map is unchanged, and the edit link stays the same."
             },
             {
-              "description": "Remove a branch, then delete the map (continue in the chat of case 4)",
-              "prompt": "Remove the egg drop from the map. Then delete the whole map.",
+              "description": "Remove a topic, then delete the map (continue in the chat of case 4)",
+              "prompt": "Remove the next sync from the map. Then delete the whole map.",
               "tools_triggered": "remove_topics, delete_map",
-              "expected_behavior": "Calls remove_topics with the egg drop topic only, then delete_map. ChatGPT may ask for confirmation, because both are permanent. Afterwards, opening the link reports that the map was deleted."
+              "expected_behavior": "Calls remove_topics with the next sync topic, then delete_map. ChatGPT may ask for confirmation, because both are permanent. Afterwards, opening the link reports that the map was deleted."
             }
           ],
           "negative": [

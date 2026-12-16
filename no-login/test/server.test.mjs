@@ -44,10 +44,13 @@ console.log('\n=== Tools and their review metadata ===');
   check('remove_topics and delete_map are destructive', hints('remove_topics') === 'false,true,true' && hints('delete_map') === 'false,true,true');
   check('each description says when to use the tool', Object.values(tools).every(t => /^Use this (only )?when/.test(t.description)));
   check('each says it needs no sign-in', Object.values(tools).every(t => t._meta.securitySchemes[0].type === 'noauth'));
-  check('every tool but delete_map shows the map', Object.values(tools).every(t => (t._meta['openai/outputTemplate'] === 'ui://widget/mindmap.html') === (t.name !== 'delete_map')));
+  check('every tool but delete_map shows the map', Object.values(tools).every(t => (t._meta['openai/outputTemplate'] === 'ui://widget/mindmap-v2.html') === (t.name !== 'delete_map')));
   const head = client.getInstructions().slice(0, 512);
   check('the first 512 characters of the instructions name every tool and both links', Object.keys(tools).every(n => head.includes(n)) && /edit link/.test(head) && /view link/.test(head), head);
-  const res = await client.readResource({ uri: 'ui://widget/mindmap.html' });
+  const first = await client.readResource({ uri: 'ui://widget/mindmap.html' });
+  check('the view is still served at its first address', first.contents[0].uri === 'ui://widget/mindmap.html' && first.contents[0].text.length > 0);
+  check('create_map says when not to use a task', /plain "- " bullets/.test(tools.create_map.inputSchema.properties.outline.description));
+  const res = await client.readResource({ uri: 'ui://widget/mindmap-v2.html' });
   check('the widget is served, and may only navigate to the app', res.contents[0].text.includes('function layoutTree') && JSON.stringify(res.contents[0]._meta.ui.csp) === '{"connectDomains":[],"resourceDomains":[],"redirectDomains":["https://mindspark.example.com"]}');
 }
 
