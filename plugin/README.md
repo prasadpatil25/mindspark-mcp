@@ -15,8 +15,8 @@ It replaced the MindSpark GPT: ChatGPT retired custom GPTs on 11 December 2026.
 **Status:** version 1.0.1 was not approved (guideline 1.1a: a plugin must do
 something ChatGPT does not do itself). It only drew a map from an outline, which
 ChatGPT's own interactive answers now cover. Version 2.0.0 is the answer to that:
-maps are saved, shared, and changed in place. It has not been deployed or
-submitted.
+maps are saved, shared, and changed in place. It was deployed on
+15 December 2026 and has not been submitted yet.
 
 ```
 plugin/
@@ -71,7 +71,8 @@ workspace admin.
 
 ## Submit version 2.0.0
 
-These steps need your accounts, so they are yours to do, in this order.
+Steps 1 to 4 are done for 2.0.0, except trying it on a phone. They are kept for the
+next version.
 
 1. **Deploy the MindSpark app and its collaboration Worker** with the two changes
    named under "Before deploying" in [`../no-login/README.md`](../no-login/README.md).
@@ -79,7 +80,8 @@ These steps need your accounts, so they are yours to do, in this order.
 2. **Deploy the server** (`cd no-login && npm run deploy`) and try all five
    positive test cases in ChatGPT, on the web and on a phone.
 3. **Record a new demo** of the five cases and replace
-   `demo/mindspark-chatgpt-demo.gif`. The current one shows version 1.
+   `demo/mindspark-chatgpt-demo.gif`. Hide the sidebar first, and use a map that is
+   deleted at the end: the recording shows its edit link.
 4. **Merge to `main`**, so that the privacy policy and terms the listing links to
    are the new ones. Read both first: they are your commitments.
 5. **Package:** zip the contents of this folder, not the folder itself. In
@@ -116,5 +118,6 @@ Release notes to paste:
   anonymous share links. A reviewer may still ask for a sign-in.
 - **No list of maps.** Without accounts there is nothing to list: a lost edit link
   is a lost map.
-- **Not tested in ChatGPT yet:** ticking tasks, Refresh and Full screen in the chat
-  view, which depend on the host.
+- **Full screen does not enlarge the map.** It opens, but a small map keeps its size.
+- **Not tested on a phone yet.** The five cases, ticking tasks, Refresh and Full screen
+  were tried in ChatGPT on the web on 16 December 2026.

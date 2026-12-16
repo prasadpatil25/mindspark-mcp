@@ -52,9 +52,9 @@
             },
             {
               "description": "Reorganize the map without rebuilding it (continue in the chat of case 3)",
-              "prompt": "Group the action items by owner in the same map: one topic for Priya and one for Arjun, with their tasks under them.",
+              "prompt": "In the same map, group the action items by status instead: Done, In progress and To do, with each task under its status.",
               "tools_triggered": "update_map",
-              "expected_behavior": "Changes the same map with update_map (open_map first is optional, because the topic ids are already in the chat): adds a topic for Priya and one for Arjun and moves their tasks under them. The tasks keep their states (landing page done, pricing copy to do, demo video in progress), the rest of the map is unchanged, and the edit link stays the same."
+              "expected_behavior": "Changes the same map with update_map (open_map first is optional, because the topic ids are already in the chat): adds a topic for each status and moves the tasks under them: landing page under Done, demo video under In progress, pricing copy under To do. If the tasks were grouped by owner before, the empty owner topics may stay, because update_map deletes nothing. The rest of the map is unchanged, and the edit link stays the same."
             },
             {
               "description": "Remove a topic, then delete the map (continue in the chat of case 4)",
